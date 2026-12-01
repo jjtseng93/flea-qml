@@ -39,7 +39,7 @@ function begin(state, listingState, searchMode, ask, now) {
     // An unheld Back or Forward still keeps its listed line, so the count, the rows and the cursor land in one turn.
     var waits = !holding && !!ask.restore && String(ask.restore.name || "").length > 0
     return { holding: holding, listed: null, fellBack: false, waits: waits, walk: state.walk, query: ask.keptQuery || "", since: now,
-             relist: ask.relist === true }
+             watchRefresh: ask.watchRefresh === true && holding, relist: ask.relist === true }
 }
 
 // A session line lands only on its open session's newest sent gen; a closed exit's lines never land either.

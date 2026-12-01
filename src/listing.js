@@ -119,6 +119,10 @@ export class Listing {
         && ((mode & S_IFMT) === S_IFREG || (target?.isFile?.() ?? false)),
       k: kindIndex.get(kind),
     };
+    if (out.t) {
+      const image = target ?? st;
+      out.thumbVersion = image.size + "/" + image.mtimeMs;
+    }
     if (row.trash) out.trash = {name: basename(row.trash.original || row.name), original: row.trash.original, deleted: row.trash.deleted, identity: row.trash.identity};
     if (link !== undefined) out.l = link;
     // A content search's matched line, drawn under the name in its results.

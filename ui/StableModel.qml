@@ -25,6 +25,7 @@ DelegateModel {
     property int warmRows: 0
 
     // While true a count change leaves the current delegate current: Qt focuses each new current delegate, which takes the keys from an editor inside the old one.
+    property bool preserveViewport: false
     property bool holdCurrent: false
 
     onTotalChanged: root.resize()
@@ -53,8 +54,8 @@ DelegateModel {
         var from = shown.count
         if (!root.ready || to === from)
             return
-        root.view.contentY = root.view.originY - root.view.topMargin
-        if (from > 0 && to > 0 && !root.holdCurrent)
+        if (!root.preserveViewport || !from || !to) root.view.contentY = root.view.originY - root.view.topMargin
+        if (from > 0 && to > 0 && !root.holdCurrent && !root.preserveViewport)
             root.view.currentIndex = 0
         if (to > from)
             root.items.addGroups(from, to - from, "shown")

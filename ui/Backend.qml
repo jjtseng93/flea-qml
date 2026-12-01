@@ -256,7 +256,11 @@ Item {
                  foldersFirst: ViewState.state.foldersFirst !== false, groupByKind: ViewState.state.groupByKind === true,
                  hiddenLast: ViewState.state.hiddenLast === true, select: select || undefined }
     }
-    function list(path, first, hidden, wantChanged, select) { root.send(root.listRequest(path, first, hidden, wantChanged, select)) }
+    function list(path, first, hidden, wantChanged, select, start) {
+        var request = root.listRequest(path, first, hidden, wantChanged, select)
+        if (start > 0) request.start = start
+        root.send(request)
+    }
 
     // A listing built from the paths named here, in that order and never sorted; see
     // docs/protocol.md "listpaths". The header's sort mark is left where the caller set it, because

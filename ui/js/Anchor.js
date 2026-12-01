@@ -101,7 +101,7 @@ function anchoredRefresh(pane, select, marks, wantChanged, rowH) {
     var place = Hold.viewFields(pane, rowH)
     // The path rides along because the anchor can outlive one rows reply: a navigation between the two below would otherwise put this directory's cursor row onto the next directory's listing.
     var anchor = { name: row ? String(row.n) : "", index: pane.cursorIndex, start: pane.held,
-                   path: pane.path, select: select === true, wantChanged: wantChanged === true, reloadFrom: pane.total,
+                   path: pane.path, preserveViewport: !select, select: select === true, wantChanged: wantChanged === true, reloadFrom: pane.total,
                    marks: marks || null, kept: [], hadMarks: marks !== null && marks.length > 0,
                    lone: lone, offset: place.offset, rowH: place.rowH, view: place.view }
     // F2: names outside the held window come from one batched paths request before the swap, tagged so the reply reaches only this asker.
@@ -111,6 +111,8 @@ function anchoredRefresh(pane, select, marks, wantChanged, rowH) {
             if (anchor.marks[i].name === null)
                 need.push(anchor.marks[i].index)
         }
+        if (anchor.preserveViewport && !row && pane.total > 0 && need.indexOf(anchor.index) < 0)
+            need.push(anchor.index)
         if (need.length > 0 && !pane.pathsPending && (pane.clipPending === undefined || pane.clipPending === null)
                 && pane.backend && pane.backend.send) {
             pane.backend.send({ c: "paths", rows: need })
@@ -226,6 +228,7 @@ function finishMarks(pane, anchor) {
     anchor.marks = []
     if (!anchor.hadMarks)
         return
+    if (anchor.preserveViewport) pane.clearSelection()
     if (anchor.lone === true && kept.length === 1) {
         pane.selection.only(kept[0])
         pane.selectionAnchor = pane.cursorIndex
@@ -255,19 +258,21 @@ function apply(pane, anchor, rowH) {
         return anchor
     var at = indexOf(pane, anchor.name)
     // F2: marks past the held window resolve through one batched locate after.
-    if (anchor.marks && anchor.marks.length > 0 && !anchor.locateDone && pane.backend && pane.backend.send) {
+    var locateCursor = anchor.preserveViewport && anchor.name && at < 0
+    if ((locateCursor || (anchor.marks && anchor.marks.length > 0)) && !anchor.locateDone && pane.backend && pane.backend.send) {
         var paths = []
         for (var m = 0; m < anchor.marks.length; m++) {
             if (anchor.marks[m].name !== null)
                 paths.push(pane.join(pane.path, anchor.marks[m].name))
         }
+        if (locateCursor) paths.push(pane.join(pane.path, anchor.name))
         if (paths.length > 0 && !anchor.locateSent) {
             anchor.locateId = ++locateSeq
             pane.backend.send({ c: "locate", paths: paths, id: anchor.locateId })
             anchor.locateSent = true
             anchor.locatePaths = paths
             // A gone cursor file still lands on the clamped old index while its marks resolve.
-            if (pane.total > 0) {
+            if (pane.total > 0 && !locateCursor) {
                 landOn(pane, at >= 0 ? at : Math.min(anchor.index, pane.total - 1), anchor)
                 Hold.restoreView(pane, anchor, rowH)
             }
@@ -303,6 +308,7 @@ function fillLocated(pane, anchor, matches, rowH) {
         return null
     Hold.fillLocated(pane, anchor, matches)
     var at = indexOf(pane, anchor.name)
+    if (anchor.locatedCursor !== undefined) at = anchor.locatedCursor
     if (pane.total > 0 && !anchor.landed) {
         landOn(pane, at >= 0 ? at : Math.min(anchor.index, pane.total - 1), anchor)
         Hold.restoreView(pane, anchor, rowH)
@@ -315,7 +321,7 @@ function fillLocated(pane, anchor, matches, rowH) {
 function landOn(pane, index, anchor) {
     if (anchor.select)
         pane.selectOnly(index, 0)
-    else
+    else if (pane.cursorIndex !== index || !anchor.preserveViewport)
         pane.setCursor(index, 0)
 }
 

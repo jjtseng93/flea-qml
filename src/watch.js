@@ -34,9 +34,17 @@ function arm(path) {
     }, QUIET);
     timer.unref?.();
   };
+  // fs.watch reports writes while the file is still open. Wait for content writes
+  // to settle, but keep creates, deletes and renames visible during a long write.
+  let contentTimer;
   let watcher;
   try {
-    watcher = watch(path || ".", { persistent: false }, fire);
+    watcher = watch(path || ".", { persistent: false }, event => {
+      if (event !== "change") return fire();
+      clearTimeout(contentTimer);
+      contentTimer = setTimeout(fire, QUIET);
+      contentTimer.unref?.();
+    });
   } catch (e) {
     console.error(`flea-qml backend: cannot watch ${path}: ${e.message}`);
     return null;
@@ -48,6 +56,7 @@ function arm(path) {
   });
   return {
     close() {
+      clearTimeout(contentTimer);
       clearTimeout(timer);
       watcher.close();
     },

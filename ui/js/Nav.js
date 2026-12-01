@@ -102,7 +102,8 @@ function openWithoutHistory(pane, newPath, options) {
         Filter.commit(pane)
     pane.appliedListingPreferences = pane.listingPreferences
     // leaveWalk above has closed or is closing any search, so the armed row is this listing's to find; a path in another folder names none.
-    pane.backend.list(newPath, pane.windowSize, pane.showHidden, ask.wantChanged === true, pane.pendingSelect)
+    var count = ask.watchRefresh ? Math.max(pane.windowSize, pane.rows.length) : pane.windowSize
+    pane.backend.list(newPath, count, pane.showHidden, ask.wantChanged === true, pane.pendingSelect, ask.watchRefresh ? ask.start : 0)
     // One statfs per directory, not per row: the bar's right half only changes when the pane moves.
     pane.backend.askFsInfo()
 }

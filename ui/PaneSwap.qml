@@ -1,6 +1,7 @@
 import QtQuick
 import "js/RecentMode.js" as RecentMode
 import "js/Anchor.js" as Anchor
+import "js/AnchorHold.js" as AnchorHold
 import "js/BackReturn.js" as BackReturn
 import "js/DirSizes.js" as DirSizes
 import "js/Nav.js" as Nav
@@ -43,6 +44,7 @@ Item {
     readonly property bool fellBack: root.phase.fellBack
 
     // What tests/ui.sh noblank reads through ui/Ipc.qml swapState: how each hold ended and every empty frame.
+    property bool preserveViewport: false
     property int holds: 0
     property int fallbacks: 0
     // Rows lines that waited out the loading mark's minimum, which a rows line landing late does not count.
@@ -64,6 +66,7 @@ Item {
 
     // ui/js/Nav.js asks for every listing here; false means nothing is held, and one after a live answer holds the walk's state unless clearAtOnce.
     function hold(ask) {
+        root.preserveViewport = ask.watchRefresh === true
         root.restore = ask.restore ? Object.assign({}, ask.restore) : null
         root.parked = null
         var now = Date.now()
@@ -72,7 +75,8 @@ Item {
             return false
         root.holds += 1
         cap.interval = Swap.capLeft(root.phase, now)
-        cap.restart()
+        if (root.phase.watchRefresh) cap.stop()
+        else cap.restart()
         return true
     }
 
@@ -162,7 +166,10 @@ Item {
         var again = root.pane.searchLeaving !== true && root.pane.searchBase === reply.path
             && (root.pane.searchMode === Search.TYPING || root.pane.searchMode === Search.RESULTS)
         var sizes = DirSizes.inlined(again ? DirSizes.carried(root.pane.dirSizeState, root.pane.rows, root.pane.held, items, start) : null, items, start)
-        var thumbs = again ? Thumbs.carried(root.pane.thumbState, root.pane.rows, root.pane.held, items, start) : null
+        var thumbs = (again || root.phase.watchRefresh) ? Thumbs.carried(root.pane.thumbState, root.pane.rows, root.pane.held, items, start) : null
+        // A wheel event may have moved the viewport since the watcher started this read.
+        if (root.phase.watchRefresh && root.wire.anchor)
+            root.wire.anchor.offset = AnchorHold.viewFields(root.pane, root.wire.anchor.rowH).offset
         if (root.holding)
             root.release(Swap.landed(root.phase), "landed")
         else
@@ -171,11 +178,9 @@ Item {
         root.pane.held = start
         root.pane.rows = RecentMode.stampRows(root.pane, items)
         root.pane.kindNames = kinds
-        root.applyListed(reply.total, reply.readMs, reply.sortMs, reply.path, reply.changed)
+        root.applyListed(reply.total, reply.readMs, reply.sortMs, reply.path, reply.changed, thumbs)
         if (sizes)
             root.pane.dirSizeState = sizes
-        if (thumbs)
-            root.pane.thumbState = thumbs
         if (keep) {
             root.pane.setCursor(Search.keptIndex(keep.n, items, start))
         } else if (fresh) {
@@ -207,8 +212,9 @@ Item {
         var query = root.phase.query
         root.last = { ms: Date.now() - root.phase.since, end: end }
         cap.stop()
+        var keepViewport = root.phase.watchRefresh && end === "landed"
         root.phase = next
-        Nav.forget(root.pane, query)
+        if (!keepViewport) Nav.forget(root.pane, query)
     }
 
     function stopWaiting() {
@@ -216,9 +222,9 @@ Item {
         root.waiting = []
     }
 
-    function applyListed(total, readMs, sortMs, path, changed) {
+    function applyListed(total, readMs, sortMs, path, changed, thumbs) {
         var pane = root.pane
-        pane.thumbState = Thumbs.empty()
+        pane.thumbState = thumbs || Thumbs.empty()
         pane.dirSizeState = DirSizes.empty()
         pane.reloadChanged = (changed === undefined || changed === null) ? -1 : changed
         if (!pane.dualMode && !pane.listInFlight && pane.searchMode.length === 0) {
@@ -271,6 +277,11 @@ Item {
         }
         root.wire.locateRetry()
         root.wire.openRenameOnArrival()
+        if (root.preserveViewport) Qt.callLater(root.finishViewportRefresh)
+    }
+
+    function finishViewportRefresh() {
+        if (!root.pane.listInFlight) root.preserveViewport = false
     }
 
     function describe() {

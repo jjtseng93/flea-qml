@@ -50,12 +50,12 @@ function startList(pane, anchor) {
         pane.refresh("")
         return anchor
     }
-    pane.openWithoutHistory(anchor.path, { keptQuery: pane.filterQuery, wantChanged: anchor.wantChanged === true, inPlace: true })
+    pane.openWithoutHistory(anchor.path, { keptQuery: pane.filterQuery, wantChanged: anchor.wantChanged === true, inPlace: true, watchRefresh: anchor.preserveViewport === true, start: anchor.start })
     if (anchor.wantChanged) {
         pane.reloadFrom = anchor.reloadFrom
         pane.reloadChanged = -1
     }
-    if (anchor.start > 0)
+    if (anchor.start > 0 && !anchor.preserveViewport)
         pane.backend.window(anchor.start, pane.windowSize)
     return anchor
 }
@@ -67,6 +67,7 @@ function fillPaths(pane, anchor, list) {
     for (var i = 0; i < need.length && i < list.length; i++) {
         var path = String(list[i] || "")
         var nm = pane.recentMode && pane.recentMode.length > 0 ? path.substring(1) : holdLeaf(path)
+        if (anchor.preserveViewport && need[i] === anchor.index) anchor.name = nm
         for (var m = 0; m < anchor.marks.length; m++) {
             if (anchor.marks[m].index === need[i])
                 anchor.marks[m].name = nm
@@ -122,6 +123,8 @@ function fillLocated(pane, anchor, matches) {
         var item = matches[i]
         byPath[String(item.path || "")] = Number(item.index)
     }
+    if (anchor.preserveViewport && anchor.name)
+        anchor.locatedCursor = byPath[pane.join(pane.path, anchor.name)]
     if (anchor.renamed)
         landRenamed(pane, anchor, byPath[pane.join(pane.path, anchor.name)])
     var pending = []

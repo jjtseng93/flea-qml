@@ -91,7 +91,8 @@ function carried(state, oldRows, oldHeld, newRows, newHeld) {
     for (var k = 0; k < state.order.length; k++) {
         var file = state.file[state.order[k]]
         var row = oldRows[state.order[k] - oldHeld]
-        if (file && file !== CACHE_ASKED && file !== CACHE_MISS && row && at[row.n] !== undefined) {
+        if (file && file !== CACHE_ASKED && file !== CACHE_MISS && row && at[row.n] !== undefined &&
+                row.thumbVersion === newRows[at[row.n] - newHeld].thumbVersion) {
             next.file[at[row.n]] = file
             next.order.push(at[row.n])
         }

@@ -101,7 +101,7 @@ function list(request) {
   stamp++;
   listed(scanned + read, sorted, { ...(changed === undefined ? {} : { changed }), ...genOf(request) });
   // `select` moves the first window onto its row when that row lies past `first`.
-  let start = 0;
+  let start = Number.isSafeInteger(request.start) && request.start > 0 && request.start < listing.rows.length ? request.start : 0;
   if (typeof request.select === "string" && resolve(dirname(request.select)) === resolve(path || ".")) {
     const index = listing.indexOfName(basename(request.select));
     if (index >= first) start = Math.max(0, Math.min(index - Math.floor(first / 2), listing.rows.length - first));
@@ -312,6 +312,25 @@ const handlers = {
   clipWatch: (request) => clipWatch(request, send),
   clipHostReply,
   // Rows read as paths, the way copy, cut and drag name a selection wider than the client's window.
+  locate(request) {
+    const directory = listing?.path ?? "";
+    const lookup = path => typeof path === "string" && isAbsolute(path) && resolve(dirname(path)) === resolve(directory)
+      ? basename(path) : null;
+    if (!Array.isArray(request.paths)) {
+      const index = listing?.indexOfName(lookup(request.path)) ?? -1;
+      return send({ t: "located", directory, path: request.path, index });
+    }
+    const matches = [];
+    const ok = !!listing && !request.menuId && !request.transferId;
+    if (ok) {
+      const names = new Map(request.paths.map(path => [lookup(path), path]));
+      listing.rows.forEach((row, index) => {
+        if (names.has(row.name)) matches.push({ path: names.get(row.name), index });
+      });
+    }
+    send({ t: "located", directory, id: request.id, transferId: request.transferId ?? 0,
+      ok, error: ok ? "" : "Selection identity unavailable", matches });
+  },
   paths: (request) => {
     const named = sources(request, listing, stamp, "paths");
     send(named.stale ?? { t: "paths", paths: named.paths });
